@@ -307,6 +307,54 @@ void main() {
         .hasTrade, isFalse);
   });
 
+  test('cadangan otomatis mingguan: menimpa file yang sama', () async {
+    final s = await _fresh();
+    final files = <String, String>{}; // nama → isi (tiruan folder Download)
+    var writes = 0;
+    AppStore.autoBackupWriter = (name, bytes) async {
+      writes++;
+      files[name] = String.fromCharCodes(bytes);
+      return 'Download/FinFree/$name';
+    };
+    final d0 = DateTime(2026, 12, 1, 9);
+    // data kosong → belum perlu dicadangkan
+    expect(await s.runAutoBackupIfDue(now: d0), isFalse);
+
+    final cash = s.cashWallets.first;
+    await s.upsertTxn(Txn(id: 'a1', type: TxType.expense, amount: 1000,
+        walletId: cash.id, date: d0));
+    expect(await s.runAutoBackupIfDue(now: d0), isTrue);
+    expect(s.autoBackupLocation,
+        'Download/FinFree/${AppStore.autoBackupFile}');
+    expect(s.lastBackupAt, d0); // pengingat cadangan ikut reset
+
+    // dibuka lagi 3 hari kemudian → belum waktunya
+    await s.upsertTxn(Txn(id: 'a2', type: TxType.expense, amount: 2000,
+        walletId: cash.id, date: d0));
+    expect(await s.runAutoBackupIfDue(now: d0.add(const Duration(days: 3))),
+        isFalse);
+    // 7 hari kemudian → dicadangkan lagi, file yang SAMA ditimpa
+    expect(await s.runAutoBackupIfDue(now: d0.add(const Duration(days: 7))),
+        isTrue);
+    expect(writes, 2);
+    expect(files.keys, [AppStore.autoBackupFile]);
+    expect(AppStore.inspectBackup(files.values.single).txns, 2);
+
+    // tombol "perbarui sekarang" tetap jalan walau belum 7 hari
+    expect(await s.runAutoBackupIfDue(
+            now: d0.add(const Duration(days: 8)), force: true),
+        isTrue);
+    expect(writes, 3);
+
+    // dimatikan → tidak otomatis lagi; tersimpan setelah aplikasi dibuka ulang
+    await s.setAutoBackup(false);
+    expect(await s.runAutoBackupIfDue(now: d0.add(const Duration(days: 30))),
+        isFalse);
+    await s.load();
+    expect(s.autoBackup, isFalse);
+    expect(s.lastAutoBackupAt, d0.add(const Duration(days: 8)));
+  });
+
   test('periode helper tetap benar', () {
     final p = Period.cycle(DateTime(2026, 3, 10), 25);
     expect(p.start, DateTime(2026, 2, 25));

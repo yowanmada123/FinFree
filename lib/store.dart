@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier, ValueNotifier;
+import 'package:flutter/services.dart' show MethodChannel, Uint8List;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -47,6 +48,32 @@ class AppStore extends ChangeNotifier {
   String? lastIncomeCategoryId;
   String? lastWalletId;
   DateTime? lastBackupAt;
+
+  /// Cadangan otomatis mingguan ke Download/FinFree (menimpa file lama).
+  bool autoBackup = true;
+  DateTime? lastAutoBackupAt;
+  String? autoBackupLocation;
+  static const autoBackupFile = 'finfree-cadangan-otomatis.json';
+  static const autoBackupEvery = Duration(days: 7);
+
+  /// Penulis file cadangan otomatis (diganti di test). Mengembalikan lokasi.
+  static Future<String> Function(String name, List<int> bytes) autoBackupWriter =
+      _writeAutoBackup;
+
+  static Future<String> _writeAutoBackup(String name, List<int> bytes) async {
+    if (Platform.isAndroid) {
+      final where = await const MethodChannel('finfree/backup').invokeMethod<String>(
+          'writeDownload',
+          {'name': name, 'bytes': Uint8List.fromList(bytes)});
+      return where ?? name;
+    }
+    final dir = Directory(
+        '${(await getApplicationDocumentsDirectory()).path}/FinFree');
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    final f = File('${dir.path}/$name');
+    await f.writeAsBytes(bytes, flush: true);
+    return f.path;
+  }
 
   /// Tampilan: warna tema & mode terang/gelap ('system' | 'light' | 'dark').
   /// Dipisah sebagai notifier sendiri agar MaterialApp hanya rebuild saat
@@ -135,6 +162,9 @@ class AppStore extends ChangeNotifier {
         'lastIncomeCategoryId': lastIncomeCategoryId,
         'lastWalletId': lastWalletId,
         'lastBackupAt': lastBackupAt?.toIso8601String(),
+        'autoBackup': autoBackup,
+        'lastAutoBackupAt': lastAutoBackupAt?.toIso8601String(),
+        'autoBackupLocation': autoBackupLocation,
         'themeColor': themeColor.value,
         'themeMode': themeMode.value,
       };
@@ -148,6 +178,11 @@ class AppStore extends ChangeNotifier {
     lastBackupAt = s['lastBackupAt'] != null
         ? DateTime.tryParse(s['lastBackupAt'])
         : null;
+    autoBackup = s['autoBackup'] ?? true;
+    lastAutoBackupAt = s['lastAutoBackupAt'] != null
+        ? DateTime.tryParse(s['lastAutoBackupAt'])
+        : null;
+    autoBackupLocation = s['autoBackupLocation'];
     final c = s['themeColor'] as int? ?? kDefaultThemeColor;
     themeColor.value = c == _kOldDefaultThemeColor ? kDefaultThemeColor : c;
     themeMode.value = s['themeMode'] ?? 'system';
@@ -278,6 +313,36 @@ class AppStore extends ChangeNotifier {
       };
     }
     return jsonEncode(j);
+  }
+
+  /// Jatuh tempo cadangan otomatis berikutnya (null = belum pernah).
+  DateTime? get nextAutoBackupAt =>
+      lastAutoBackupAt?.add(autoBackupEvery);
+
+  /// Cadangan otomatis: dijalankan saat aplikasi dibuka / kembali dibuka.
+  /// Hanya bila sudah 7 hari sejak cadangan otomatis terakhir (atau [force]).
+  /// File yang sama selalu ditimpa. Mengembalikan true bila menulis file.
+  Future<bool> runAutoBackupIfDue({DateTime? now, bool force = false}) async {
+    now ??= DateTime.now();
+    if (!force) {
+      if (!autoBackup) return false;
+      final last = lastAutoBackupAt;
+      if (last != null && now.difference(last) < autoBackupEvery) return false;
+      // belum ada isi → tidak perlu file kosong
+      if (txns.isEmpty && items.isEmpty && debts.isEmpty) return false;
+    }
+    final raw = await exportBackup();
+    autoBackupLocation =
+        await autoBackupWriter(autoBackupFile, utf8.encode(raw));
+    lastAutoBackupAt = now;
+    lastBackupAt = now;
+    await _commit();
+    return true;
+  }
+
+  Future<void> setAutoBackup(bool on) async {
+    autoBackup = on;
+    await _commit();
   }
 
   Future<void> markBackedUp() async {

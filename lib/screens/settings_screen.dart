@@ -127,17 +127,37 @@ class SettingsScreen extends StatelessWidget {
           ListTile(
             leading: Icon(Icons.save_alt_rounded,
                 color: backupOverdue() ? Theme.of(context).colorScheme.error : null),
-            title: const Text('Simpan cadangan ke file'),
+            title: const Text('Simpan cadangan manual ke file'),
             subtitle: Text(backupStatus(),
                 style: backupOverdue()
                     ? TextStyle(color: Theme.of(context).colorScheme.error)
                     : null),
             onTap: () => saveBackup(context),
           ),
+          SwitchListTile(
+            secondary: const Icon(Icons.event_repeat_rounded),
+            title: const Text('Cadangkan otomatis tiap minggu'),
+            subtitle: Text(autoBackupStatus()),
+            isThreeLine: AppStore.I.autoBackup && AppStore.I.lastAutoBackupAt != null,
+            value: AppStore.I.autoBackup,
+            onChanged: (v) async {
+              await AppStore.I.setAutoBackup(v);
+              // langsung buat cadangan pertama saat dinyalakan
+              if (v && context.mounted) await runAutoBackupNow(context);
+            },
+          ),
+          if (AppStore.I.autoBackup)
+            ListTile(
+              leading: const Icon(Icons.update_rounded),
+              title: const Text('Perbarui cadangan otomatis sekarang'),
+              subtitle: const Text('Menimpa file cadangan otomatis'),
+              onTap: () => runAutoBackupNow(context),
+            ),
           ListTile(
             leading: const Icon(Icons.settings_backup_restore_rounded),
             title: const Text('Pulihkan dari file cadangan'),
-            subtitle: const Text('Untuk pindah HP / setelah instal ulang'),
+            subtitle: const Text(
+                'Pilih file cadangan (otomatis ada di Download/FinFree)'),
             onTap: () => restoreBackup(context),
           ),
           const _Header('Data'),

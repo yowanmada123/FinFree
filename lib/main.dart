@@ -15,6 +15,8 @@ Future<void> main() async {
   AppStore.I.backend = SqliteBackend();
   await AppStore.I.load();
   await AppStore.photoDir();
+  // cadangan otomatis mingguan (di latar, tidak menahan aplikasi terbuka)
+  AppStore.I.runAutoBackupIfDue().catchError((_) => false);
   runApp(const FinFreeApp());
 }
 
@@ -204,6 +206,7 @@ class _LockGateState extends State<LockGate> {
         _pausedAt = null;
         // transaksi rutin yang jatuh tempo selama aplikasi di latar belakang
         AppStore.I.runRecurringNow();
+        AppStore.I.runAutoBackupIfDue().catchError((_) => false);
         if (AppStore.I.hasPin &&
             !LockScreen.suspend &&
             p != null &&

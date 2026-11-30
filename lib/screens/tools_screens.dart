@@ -77,6 +77,30 @@ Future<void> restoreBackup(BuildContext context) async {
   }
 }
 
+/// Status cadangan otomatis mingguan.
+String autoBackupStatus() {
+  final s = AppStore.I;
+  if (!s.autoBackup) return 'Mati — cadangkan manual saja';
+  final at = s.lastAutoBackupAt;
+  if (at == null) return 'Aktif • berjalan saat aplikasi dibuka';
+  return 'Terakhir ${dfDay.format(at)} • berikutnya '
+      '${dfDay.format(s.nextAutoBackupAt!)}\n'
+      '${s.autoBackupLocation ?? AppStore.autoBackupFile} (ditimpa tiap minggu)';
+}
+
+/// Jalankan cadangan otomatis sekarang (menimpa file otomatis).
+Future<void> runAutoBackupNow(BuildContext context) async {
+  try {
+    await AppStore.I.runAutoBackupIfDue(force: true);
+    if (context.mounted) {
+      toast(context,
+          'Cadangan tersimpan di ${AppStore.I.autoBackupLocation} ✔');
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, 'Gagal mencadangkan: $e');
+  }
+}
+
 /// Teks status cadangan terakhir.
 String backupStatus() {
   final at = AppStore.I.lastBackupAt;
