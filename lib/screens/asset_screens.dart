@@ -52,7 +52,10 @@ class ProfitBadge extends StatelessWidget {
           const SizedBox(width: 4),
           Flexible(
             child: Text(
-              '${prefix ?? label} ${money(value.abs())}',
+              // prefix '' = ringkas: hanya angka bertanda (+Rp / -Rp)
+              prefix == ''
+                  ? money(value, sign: true)
+                  : '${prefix ?? label} ${money(value.abs())}',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   color: color,
@@ -106,7 +109,7 @@ class GradientCard extends StatelessWidget {
         .toColor();
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
           colors: [bright, color],
           begin: Alignment.topLeft,
@@ -115,12 +118,12 @@ class GradientCard extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: color.withValues(alpha: 0.28),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: DefaultTextStyle(
         style: const TextStyle(color: Colors.white),
         child: IconTheme(
@@ -367,9 +370,9 @@ class _AssetWalletScreenState extends State<AssetWalletScreen> {
                     Text(money(sum.stockValue),
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 24,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     Row(children: [
                       HeaderStat('Stok', '${sum.stockCount} unit'),
                       HeaderStat('Terjual', '${sum.soldCount} unit'),
@@ -384,7 +387,7 @@ class _AssetWalletScreenState extends State<AssetWalletScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               TextField(
                 onChanged: (v) => setState(() => _q = v.trim()),
                 decoration: const InputDecoration(
@@ -534,7 +537,7 @@ class _ItemCard extends StatelessWidget {
       child: InkWell(
         onTap: () => openItem(context, i.id),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -542,69 +545,59 @@ class _ItemCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(i.qty > 1 ? '${i.name}  ×${i.qty}' : i.name,
-                            style: tt.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700)),
-                        if (i.phone != null && !i.phone!.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4, bottom: 2),
-                            child: PhoneSpecChips(spec: i.phone!, dense: true),
-                          ),
-                        if (i.detail.isNotEmpty)
-                          Text(i.detail,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant)),
-                      ],
-                    ),
+                    child: Text(i.qty > 1 ? '${i.name}  ×${i.qty}' : i.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3, right: 6),
+                    child: Text(
+                        i.sold ? 'laku ${i.holdDays} hr' : '${i.holdDays} hr',
+                        style: tt.bodySmall?.copyWith(color: cs.outline)),
                   ),
                   _StatusChip(i.sold),
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _mini(
-                      context,
-                      i.qty > 1 ? 'Modal (${money(i.unitCost)}/unit)' : 'Modal',
-                      money(i.totalCost)),
-                  _mini(
-                      context,
-                      i.sold ? 'Terjual' : 'Target jual',
-                      i.sold
-                          ? money(i.sellPrice)
-                          : (i.targetPrice > 0 ? money(i.targetPrice) : '-')),
-                ],
-              ),
-              const SizedBox(height: 10),
+              if (i.phone != null && !i.phone!.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: PhoneSpecChips(spec: i.phone!, dense: true),
+                ),
+              if (i.detail.isNotEmpty)
+                Text(i.detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              const SizedBox(height: 5),
+              // satu baris: modal → harga, lama di stok, untung/potensi
               Row(
                 children: [
                   Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: i.sold
-                          ? ProfitBadge(i.profit)
-                          : i.targetPrice > 0
-                              ? ProfitBadge(i.potentialProfit,
-                                  prefix: 'Potensi')
-                              : Text('Belum ada target harga',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: tt.bodySmall
-                                      ?.copyWith(color: cs.outline)),
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                            text: money(i.totalCost),
+                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                        TextSpan(
+                            text: i.sold
+                                ? '  →  ${money(i.sellPrice)}'
+                                : (i.targetPrice > 0
+                                    ? '  →  ${money(i.targetPrice)}'
+                                    : '  modal'),
+                            style: TextStyle(color: cs.onSurfaceVariant)),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.schedule_rounded, size: 14, color: cs.outline),
-                  const SizedBox(width: 4),
-                  Text(
-                      i.sold
-                          ? 'Laku ${i.holdDays} hari'
-                          : '${i.holdDays} hari di stok',
-                      style: tt.bodySmall?.copyWith(color: cs.outline)),
+                  const SizedBox(width: 6),
+                  // ringkas: panah naik/turun + angka (+Rp / -Rp)
+                  if (i.sold)
+                    ProfitBadge(i.profit, prefix: '')
+                  else if (i.targetPrice > 0)
+                    ProfitBadge(i.potentialProfit, prefix: ''),
                 ],
               ),
             ],
@@ -613,16 +606,6 @@ class _ItemCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _mini(BuildContext context, String label, String value) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.labelSmall),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ],
-        ),
-      );
 }
 
 Future<void> openItem(BuildContext context, String itemId) => Navigator.push(
@@ -742,7 +725,7 @@ class ItemDetailScreen extends StatelessWidget {
                       Text(i.detail,
                           style: const TextStyle(color: Colors.white70)),
                     ],
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 12),
                     Text(
                       i.sold
                           ? (i.profit >= 0 ? 'UNTUNG' : 'RUGI')
@@ -760,7 +743,7 @@ class ItemDetailScreen extends StatelessWidget {
                           : shown.abs()),
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 26,
+                          fontSize: 22,
                           fontWeight: FontWeight.w800),
                     ),
                     if (i.sold || i.targetPrice > 0)
@@ -1248,7 +1231,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               icon: const Icon(Icons.add_rounded),
             ),
           ]),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _groupLabel(context, '2', 'Pembelian (modal)'),
           AmountField(_buy, _qty > 1 ? 'Harga beli total ($_qty unit) *' : 'Harga beli *',
               helper: _qty > 1 && parseAmount(_buy.text) > 0
@@ -1283,7 +1266,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               prefixIcon: Icon(Icons.storefront_rounded),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _groupLabel(context, '3', 'Penjualan'),
           AmountField(_target,
               _qty > 1 ? 'Target harga jual total (opsional)' : 'Target harga jual (opsional)',
@@ -1319,7 +1302,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           if (preview != null)
             _PreviewCard(cost: cost, price: _sold ? sell : target, sold: _sold),
         ],
@@ -1373,7 +1356,7 @@ class _PreviewCard extends StatelessWidget {
     final p = price - cost;
     final c = p >= 0 ? kIncomeColor : kExpenseColor;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.08),
         border: Border.all(color: c.withValues(alpha: 0.4)),
@@ -1582,12 +1565,12 @@ Future<void> showSellSheet(BuildContext context, Item i) async {
                   prefixIcon: Icon(Icons.person_rounded),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _PreviewCard(
                   cost: (i.totalCost * n / i.qty).round(),
                   price: parseAmount(price.text),
                   sold: true),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
@@ -1731,7 +1714,7 @@ Future<void> showCostSheet(BuildContext context, Item i,
                 value: walletId,
                 onChanged: (v) => setState(() => walletId = v),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Row(children: [
                 if (edit != null) ...[
                   Expanded(

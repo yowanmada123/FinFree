@@ -51,6 +51,9 @@ class FinFreeApp extends StatelessWidget {
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
+      // tampilan rapat: blok/tombol/isian lebih pendek, ukuran huruf tetap
+      visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       textTheme: text,
       scaffoldBackgroundColor: scheme.surface,
       appBarTheme: AppBarTheme(
@@ -62,12 +65,18 @@ class FinFreeApp extends StatelessWidget {
         titleTextStyle: text.titleLarge?.copyWith(color: scheme.onSurface),
       ),
       listTileTheme: ListTileThemeData(
+        visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
+        minVerticalPadding: 4,
+        horizontalTitleGap: 12,
+        minLeadingWidth: 32,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         titleTextStyle: text.bodyLarge
             ?.copyWith(fontWeight: FontWeight.w500, color: scheme.onSurface),
         subtitleTextStyle:
             text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 64,
         labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
         backgroundColor: light ? Colors.white : null,
         surfaceTintColor: Colors.transparent,
@@ -88,6 +97,9 @@ class FinFreeApp extends StatelessWidget {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: light ? const Color(0xFFEEF2F8) : null,
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
@@ -98,7 +110,8 @@ class FinFreeApp extends StatelessWidget {
         shadowColor: Colors.black.withValues(alpha: 0.10),
         surfaceTintColor: Colors.transparent,
         color: light ? Colors.white : scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }

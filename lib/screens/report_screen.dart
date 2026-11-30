@@ -139,7 +139,7 @@ class _ReportScreenState extends State<ReportScreen> {
           const SizedBox(height: 8),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(10),
               child: Column(
                 children: [
                   _row('Selisih (sisa uang)', money(inc - exp, sign: true),
@@ -154,15 +154,15 @@ class _ReportScreenState extends State<ReportScreen> {
             ),
           ),
           if (s.assetWallets.isNotEmpty || s.flowSummary(_period).hasTrade) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _flowCard(s.flowSummary(_period)),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text('Pengeluaran harian',
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
-          SizedBox(height: 180, child: _dailyChart(list)),
-          const SizedBox(height: 16),
+          SizedBox(height: 150, child: _dailyChart(list)),
+          const SizedBox(height: 12),
           if (s.budgetCategories.isNotEmpty) ...[
             Text('Anggaran',
                 style: Theme.of(context)
@@ -178,7 +178,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     c: c,
                     period: _period,
                     onTap: () => _openTrend(categoryId: c.id))),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
           ],
           if (s.bothCategories.isNotEmpty) ...[
             Text('Untung/rugi per kategori',
@@ -190,7 +190,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 8),
             ...s.bothCategories.map((c) => _netTile(c)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
           ],
           SegmentedButton<TxType>(
             segments: const [
@@ -219,7 +219,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 text: 'Belum ada data untuk periode ini')
           else ...[
             SizedBox(
-              height: 200,
+              height: 165,
               child: PieChart(PieChartData(
                 sectionsSpace: 2,
                 centerSpaceRadius: 50,

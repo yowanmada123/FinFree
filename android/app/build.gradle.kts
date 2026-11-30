@@ -50,12 +50,23 @@ android {
         }
     }
 
+    // Debug, profile & release memakai kunci yang SAMA. Kalau berbeda,
+    // `flutter run` otomatis meng-uninstal versi lama saat berganti
+    // debug <-> release, dan semua data di HP ikut terhapus.
+    val appSigning = if (keystorePropertiesFile.exists())
+        signingConfigs.getByName("release")
+    else
+        signingConfigs.getByName("debug")
+
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists())
-                signingConfigs.getByName("release")
-            else
-                signingConfigs.getByName("debug")
+            signingConfig = appSigning
+        }
+        debug {
+            signingConfig = appSigning
+        }
+        getByName("profile") {
+            signingConfig = appSigning
         }
     }
 }

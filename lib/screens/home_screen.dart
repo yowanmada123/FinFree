@@ -227,19 +227,18 @@ class _TransactionsTabState extends State<TransactionsTab> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
                     Text(
                       money(_walletFilter == null
                           ? s.totalBalance
                           : s.walletBalance(_walletFilter!)),
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: Colors.white),
                     ),
                     if (_walletFilter == null && s.assetWallets.isNotEmpty)
                       Text('+ aset/stok dagangan ${money(s.totalAssets)}',
                           style: const TextStyle(color: Colors.white70)),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 2),
                     PeriodBar(
                       period: _period,
                       onChanged: (p) => setState(() => _period = p),
@@ -259,7 +258,7 @@ class _TransactionsTabState extends State<TransactionsTab> {
                             icon: Icons.north_east_rounded),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 4),
                     InkWell(
                       borderRadius: BorderRadius.circular(10),
                       onTap: () => Navigator.push(
@@ -267,7 +266,7 @@ class _TransactionsTabState extends State<TransactionsTab> {
                           MaterialPageRoute(
                               builder: (_) => const TrendScreen())),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(children: [
                           Expanded(
                             child: Text(
@@ -460,7 +459,7 @@ class TxSearchDelegate extends SearchDelegate<void> {
       builder: (context, _) => ListView(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Text(
                 '${res.length} transaksi • total pengeluaran ${rupiah(total)}'),
           ),

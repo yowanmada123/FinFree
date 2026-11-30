@@ -80,7 +80,7 @@ class CircleIcon extends StatelessWidget {
     super.key,
     required this.icon,
     required this.color,
-    this.size = 40,
+    this.size = 34,
   });
 
   @override

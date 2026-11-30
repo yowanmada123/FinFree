@@ -254,7 +254,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
               ),
             ]),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           TextField(
             controller: _amount,
             focusNode: _amountFocus,
@@ -264,11 +264,11 @@ class _TxFormScreenState extends State<TxFormScreen> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _save(),
             style: TextStyle(
-                fontSize: 28, fontWeight: FontWeight.w700, color: color),
+                fontSize: 24, fontWeight: FontWeight.w700, color: color),
             decoration: InputDecoration(
               prefixText: 'Rp ',
               prefixStyle: TextStyle(
-                  fontSize: 28, fontWeight: FontWeight.w700, color: color),
+                  fontSize: 24, fontWeight: FontWeight.w700, color: color),
               hintText: '0',
             ),
           ),
@@ -284,7 +284,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
             }).toList(),
           ),
           if (templates.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text('Catat ulang cepat',
                 style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 8),
@@ -309,7 +309,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           if (_type == TxType.transfer) ...[
             _walletDropdown('Dari dompet', _walletId,
                 (v) => setState(() => _walletId = v!)),
@@ -430,7 +430,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
       crossAxisCount: 4,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 0.9,
+      childAspectRatio: 1.05,
       children: cats.map((c) {
         final sel = c.id == _categoryId;
         return InkWell(
@@ -452,7 +452,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
                 CircleIcon(
                     icon: c.icon,
                     color: typeColor(_type, context).toARGB32(),
-                    size: 36),
+                    size: 30),
                 const SizedBox(height: 4),
                 Text(
                   c.name,
@@ -474,15 +474,18 @@ class _TxFormScreenState extends State<TxFormScreen> {
     return DropdownButtonFormField<String>(
       key: ValueKey('$label-$value'),
       initialValue: s.wallet(value) != null ? value : null,
+      isExpanded: true,
       decoration: InputDecoration(labelText: label),
       items: s.cashWallets
           .map((w) => DropdownMenuItem(
                 value: w.id,
                 child: Row(
                   children: [
-                    CircleIcon(icon: w.icon, color: w.color, size: 28),
+                    CircleIcon(icon: w.icon, color: w.color, size: 26),
                     const SizedBox(width: 10),
-                    Text(w.name),
+                    Expanded(
+                        child: Text(w.name,
+                            maxLines: 1, overflow: TextOverflow.ellipsis)),
                     const SizedBox(width: 8),
                     Text(money(s.walletBalance(w.id)),
                         style: Theme.of(context).textTheme.bodySmall),

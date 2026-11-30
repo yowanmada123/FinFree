@@ -293,14 +293,14 @@ class IconColorForm extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            CircleIcon(icon: icon, color: color, size: 48),
+            CircleIcon(icon: icon, color: color, size: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Text(title,
                   style: Theme.of(context).textTheme.titleLarge),
             ),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           TextField(
             controller: nameController,
             autofocus: nameController.text.isEmpty,
@@ -346,7 +346,7 @@ class IconColorForm extends StatelessWidget {
                         onTap: () => onIcon(k),
                         child: Center(
                           child: k == icon
-                              ? CircleIcon(icon: k, color: color, size: 40)
+                              ? CircleIcon(icon: k, color: color, size: 32)
                               : Icon(iconOf(k),
                                   color: Theme.of(context)
                                       .colorScheme

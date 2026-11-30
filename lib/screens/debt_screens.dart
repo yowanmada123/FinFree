@@ -92,7 +92,7 @@ class _DebtListState extends State<_DebtList> {
                   Text(money(total),
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 24,
+                          fontSize: 21,
                           fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
                   Text(
@@ -148,7 +148,7 @@ class _DebtCard extends StatelessWidget {
       child: InkWell(
         onTap: () => openDebt(context, d.id),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -287,7 +287,7 @@ class DebtDetailScreen extends StatelessWidget {
                     Text(money(d.settled ? d.amount : d.remaining),
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 24,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800)),
                     const SizedBox(height: 12),
                     ClipRRect(
@@ -329,7 +329,7 @@ class DebtDetailScreen extends StatelessWidget {
                     _info(context, Icons.notes_rounded, 'Catatan', d.note),
                 ]),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Row(children: [
                 Expanded(
                     child: Text('Riwayat pembayaran', style: tt.titleMedium)),
@@ -338,7 +338,7 @@ class DebtDetailScreen extends StatelessWidget {
               const SizedBox(height: 4),
               if (payments.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text('Belum ada pembayaran.',
                       style: tt.bodyMedium?.copyWith(color: cs.outline)),
                 ),
@@ -441,7 +441,7 @@ Future<void> showPaymentSheet(BuildContext context, Debt d) async {
                 decoration:
                     const InputDecoration(labelText: 'Catatan (opsional)'),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               FilledButton(
                 style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50)),
@@ -597,7 +597,7 @@ Future<void> editDebt(BuildContext context,
                 decoration:
                     const InputDecoration(labelText: 'Catatan (opsional)'),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               FilledButton(
                 style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50)),

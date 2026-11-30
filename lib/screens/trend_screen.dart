@@ -228,7 +228,7 @@ class _TrendScreenState extends State<TrendScreen> {
                             : money(last),
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 24,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
                     DeltaPill(
@@ -301,19 +301,19 @@ class _TrendScreenState extends State<TrendScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               Text('Grafik per bulan',
                   style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 12),
-              SizedBox(height: 230, child: _chart(months, values, color, fc)),
+              SizedBox(height: 190, child: _chart(months, values, color, fc)),
               if (fc != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text('Garis putus-putus = perkiraan bulan depan',
                       textAlign: TextAlign.center, style: tt.bodySmall),
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // ---- tabel per bulan ----
               Text('Rincian per bulan',
@@ -326,7 +326,7 @@ class _TrendScreenState extends State<TrendScreen> {
               }),
 
               if (_cat == null && chipCats.isNotEmpty) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
                 Text(isProfit ? 'Untung/rugi per kategori' : 'Per kategori',
                     style:
                         tt.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
@@ -384,7 +384,7 @@ class _TrendScreenState extends State<TrendScreen> {
         borderRadius: BorderRadius.circular(18),
         onTap: () => _showMonthTx(p, cat),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

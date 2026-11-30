@@ -257,14 +257,14 @@ class SettingsScreen extends StatelessWidget {
               }
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           Center(
             child: Text(
               'FinFree v1.0.0',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
         ],
       ),
     );
@@ -319,7 +319,7 @@ Future<void> showThemeSheet(BuildContext context) {
                 const SizedBox(height: 12),
                 // pratinjau kecil
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [cs.primary, cs.tertiary],
@@ -344,7 +344,7 @@ Future<void> showThemeSheet(BuildContext context) {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 10,
                   runSpacing: 12,
@@ -391,7 +391,7 @@ Future<void> showThemeSheet(BuildContext context) {
                       ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
                 Text('Mode', style: tt.titleMedium),
                 const SizedBox(height: 8),
                 SizedBox(

@@ -35,55 +35,64 @@ class WalletsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Kekayaan bersih',
-                    style: TextStyle(color: Colors.white70)),
-                Text(
-                    money(s.totalBalance +
-                        s.totalAssets +
-                        s.totalReceivable -
-                        s.totalPayable),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800)),
-                const SizedBox(height: 14),
+                Row(children: [
+                  const Text('Kekayaan bersih',
+                      style: TextStyle(color: Colors.white70)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                          money(s.totalBalance +
+                              s.totalAssets +
+                              s.totalReceivable -
+                              s.totalPayable),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
                 Row(children: [
                   Expanded(
                     child: _pill(Icons.payments_rounded, 'Uang',
                         money(s.totalBalance)),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: _pill(Icons.inventory_2_rounded, 'Aset/stok',
                         money(s.totalAssets)),
                   ),
-                ]),
-                if (s.debts.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Row(children: [
+                  if (s.debts.isNotEmpty) ...[
+                    const SizedBox(width: 6),
                     Expanded(
                       child: _pill(Icons.call_received_rounded, 'Piutang',
                           money(s.totalReceivable)),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: _pill(Icons.call_made_rounded, 'Utang',
                           '-${money(s.totalPayable)}'),
                     ),
-                  ]),
-                ],
+                  ],
+                ]),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _sectionTitle(context, 'Uang', Icons.payments_rounded),
-          ...s.cashWallets.map((w) => _WalletTile(
+          _group([
+            for (final w in s.cashWallets)
+              _WalletTile(
                 wallet: w,
-                subtitle: 'Saldo',
                 value: money(s.walletBalance(w.id)),
                 onTap: () => _open(context, w),
-              )),
-          const SizedBox(height: 16),
+              ),
+          ]),
+          const SizedBox(height: 12),
           _sectionTitle(context, 'Aset & Dagangan', Icons.inventory_2_rounded),
           if (s.assetWallets.isEmpty)
             Card(
@@ -91,12 +100,12 @@ class WalletsScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18),
                 onTap: () => editWallet(context, kind: 'asset'),
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(12),
                   child: Row(children: [
                     CircleIcon(
                         icon: 'smartphone_box', color: cs.tertiary.toARGB32(),
-                        size: 48),
-                    const SizedBox(width: 14),
+                        size: 34),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,21 +125,29 @@ class WalletsScreen extends StatelessWidget {
                 ),
               ),
             ),
-          ...s.assetWallets.map((w) {
-            final sum = s.assetSummary(w.id);
-            return _WalletTile(
-              wallet: w,
-              subtitle:
-                  '${sum.stockCount} stok • ${sum.soldCount} terjual',
-              value: money(sum.stockValue),
-              trailing: sum.soldCount > 0 ? ProfitBadge(sum.profit) : null,
-              onTap: () => _open(context, w),
-            );
-          }),
-          const SizedBox(height: 16),
+          if (s.assetWallets.isNotEmpty)
+            _group([
+              for (final w in s.assetWallets)
+                () {
+                  final sum = s.assetSummary(w.id);
+                  return _WalletTile(
+                    wallet: w,
+                    subtitle: '${sum.stockCount} stok • ${sum.soldCount} terjual'
+                        '${sum.soldCount > 0 ? ' • ${sum.profit >= 0 ? 'untung' : 'rugi'} ${money(sum.profit.abs())}' : ''}',
+                    subtitleColor: sum.soldCount == 0
+                        ? null
+                        : (sum.profit >= 0 ? kIncomeColor : kExpenseColor),
+                    value: money(sum.stockValue),
+                    onTap: () => _open(context, w),
+                  );
+                }(),
+            ]),
+          const SizedBox(height: 12),
           _sectionTitle(context, 'Utang & Piutang', Icons.handshake_rounded),
-          _debtCard(context, receivable: true),
-          _debtCard(context, receivable: false),
+          _group([
+            _debtCard(context, receivable: true),
+            _debtCard(context, receivable: false),
+          ]),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -184,12 +201,11 @@ class WalletsScreen extends StatelessWidget {
         s.debts.where((d) => d.isReceivable == receivable && !d.settled);
     final overdue = open.where((d) => d.overdue).length;
     final total = receivable ? s.totalReceivable : s.totalPayable;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
+    return ListTile(
         leading: CircleIcon(
             icon: 'handshake',
-            color: receivable ? 0xFF1E88E5 : 0xFFB23A2E),
+            size: 30,
+            color: receivable ? 0xFF1E88E5 : 0xFFE53935),
         title: Text(receivable ? 'Piutang (orang ke saya)' : 'Utang saya'),
         subtitle: Text(
             open.isEmpty
@@ -203,19 +219,24 @@ class WalletsScreen extends StatelessWidget {
             context,
             MaterialPageRoute(
                 builder: (_) => DebtsScreen(receivable: receivable))),
-      ),
     );
   }
 
+  /// Beberapa baris dalam satu kartu (ala m-banking), tanpa garis pemisah.
+  Widget _group(List<Widget> rows) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: rows),
+      );
+
   Widget _pill(IconData icon, String label, String value) => Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Row(children: [
-          Icon(icon, size: 18),
-          const SizedBox(width: 8),
+          Icon(icon, size: 14),
+          const SizedBox(width: 5),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,7 +258,7 @@ class WalletsScreen extends StatelessWidget {
 
   Widget _sectionTitle(BuildContext context, String t, IconData icon) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: 8, left: 4),
+        padding: const EdgeInsets.only(bottom: 6, left: 4),
         child: Row(children: [
           Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 6),
@@ -250,53 +271,57 @@ class WalletsScreen extends StatelessWidget {
       );
 }
 
+/// Satu baris dompet (rapat). Dipakai di dalam kartu grup.
 class _WalletTile extends StatelessWidget {
   final Wallet wallet;
-  final String subtitle;
+  final String? subtitle;
+  final Color? subtitleColor;
   final String value;
-  final Widget? trailing;
   final VoidCallback onTap;
   const _WalletTile({
     required this.wallet,
-    required this.subtitle,
     required this.value,
     required this.onTap,
-    this.trailing,
+    this.subtitle,
+    this.subtitleColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            CircleIcon(icon: wallet.icon, color: wallet.color, size: 46),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(wallet.name,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 15)),
-                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-                  if (trailing != null) ...[
-                    const SizedBox(height: 6),
-                    trailing!,
-                  ],
-                ],
-              ),
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
+        child: Row(children: [
+          CircleIcon(icon: wallet.icon, color: wallet.color, size: 30),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(wallet.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 15)),
+                if (subtitle != null)
+                  Text(subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: subtitleColor)),
+              ],
             ),
-            Text(value,
-                style:
-                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            const Icon(Icons.chevron_right_rounded),
-          ]),
-        ),
+          ),
+          const SizedBox(width: 8),
+          Text(value,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          Icon(Icons.chevron_right_rounded, size: 20, color: cs.outline),
+        ]),
       ),
     );
   }
@@ -324,9 +349,9 @@ class _KindOption extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(10),
             child: Row(children: [
-              CircleIcon(icon: icon, color: color, size: 48),
+              CircleIcon(icon: icon, color: color, size: 36),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -407,7 +432,7 @@ class WalletDetailScreen extends StatelessWidget {
                       Text(money(s.walletBalance(w.id)),
                           style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 24,
+                              fontSize: 22,
                               fontWeight: FontWeight.w800)),
                       Text('Saldo awal ${money(w.initialBalance)}',
                           style: const TextStyle(color: Colors.white70)),
