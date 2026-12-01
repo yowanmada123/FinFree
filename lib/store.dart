@@ -40,6 +40,8 @@ class AppStore extends ChangeNotifier {
   List<Item> items = [];
   List<Debt> debts = [];
   List<Recurring> recurrings = [];
+  List<PlanItem> plans = [];
+  ProjectionSettings projection = ProjectionSettings();
 
   // pengaturan
   int cycleStartDay = 1;
@@ -152,6 +154,8 @@ class AppStore extends ChangeNotifier {
     items = [];
     debts = [];
     recurrings = [];
+    plans = [];
+    projection = ProjectionSettings();
   }
 
   // ---------- persistensi ----------
@@ -167,6 +171,7 @@ class AppStore extends ChangeNotifier {
         'autoBackupLocation': autoBackupLocation,
         'themeColor': themeColor.value,
         'themeMode': themeMode.value,
+        'projection': projection.toJson(),
       };
 
   void _applySettings(Map<String, dynamic> s) {
@@ -186,6 +191,8 @@ class AppStore extends ChangeNotifier {
     final c = s['themeColor'] as int? ?? kDefaultThemeColor;
     themeColor.value = c == _kOldDefaultThemeColor ? kDefaultThemeColor : c;
     themeMode.value = s['themeMode'] ?? 'system';
+    projection = ProjectionSettings.fromJson(
+        (s['projection'] as Map?)?.cast<String, dynamic>());
   }
 
   /// Format cadangan (dan format lama): satu objek JSON berisi semuanya.
@@ -199,6 +206,7 @@ class AppStore extends ChangeNotifier {
         'items': items.map((e) => e.toJson()).toList(),
         'debts': debts.map((e) => e.toJson()).toList(),
         'recurrings': recurrings.map((e) => e.toJson()).toList(),
+        'plans': plans.map((e) => e.toJson()).toList(),
         'settings': _settingsJson(),
       };
 
@@ -212,6 +220,7 @@ class AppStore extends ChangeNotifier {
     final it = list('items', Item.fromJson);
     final d = list('debts', Debt.fromJson);
     final r = list('recurrings', Recurring.fromJson);
+    final pl = list('plans', PlanItem.fromJson);
     if (w.isEmpty) throw const FormatException('Tidak ada dompet');
     wallets = w;
     categories = c;
@@ -219,6 +228,7 @@ class AppStore extends ChangeNotifier {
     items = it;
     debts = d;
     recurrings = r;
+    plans = pl;
     _applySettings(
         (j['settings'] ?? <String, dynamic>{}) as Map<String, dynamic>);
     _sortTxns();
@@ -226,7 +236,7 @@ class AppStore extends ChangeNotifier {
   }
 
   static const _collections = [
-    'wallets', 'categories', 'txns', 'items', 'debts', 'recurrings'
+    'wallets', 'categories', 'txns', 'items', 'debts', 'recurrings', 'plans'
   ];
 
   Rows _snapshot() {
@@ -240,6 +250,7 @@ class AppStore extends ChangeNotifier {
       'items': enc(items, (e) => e.id, (e) => e.toJson()),
       'debts': enc(debts, (e) => e.id, (e) => e.toJson()),
       'recurrings': enc(recurrings, (e) => e.id, (e) => e.toJson()),
+      'plans': enc(plans, (e) => e.id, (e) => e.toJson()),
       'meta': {'settings': jsonEncode(_settingsJson())},
     };
   }
@@ -253,6 +264,7 @@ class AppStore extends ChangeNotifier {
     items = dec('items', Item.fromJson);
     debts = dec('debts', Debt.fromJson);
     recurrings = dec('recurrings', Recurring.fromJson);
+    plans = dec('plans', PlanItem.fromJson);
     final s = rows['meta']?['settings'];
     _applySettings(s != null ? jsonDecode(s) : <String, dynamic>{});
     _sortTxns();
@@ -906,6 +918,49 @@ class AppStore extends ChangeNotifier {
     }
     await _commit();
   }
+
+  // ---------- rencana & proyeksi ----------
+  PlanItem? plan(String? id) => plans.where((p) => p.id == id).firstOrNull;
+
+  Future<void> upsertPlan(PlanItem p) async {
+    final i = plans.indexWhere((e) => e.id == p.id);
+    i >= 0 ? plans[i] = p : plans.add(p);
+    await _commit();
+  }
+
+  Future<void> deletePlan(String id) async {
+    plans.removeWhere((p) => p.id == id);
+    await _commit();
+  }
+
+  Future<void> setProjection(ProjectionSettings p) async {
+    projection = p;
+    await _commit();
+  }
+
+  /// Rata-rata laba jual-beli per bulan dari maksimal 3 bulan penuh
+  /// terakhir (sejak barang pertama dicatat). [months] = jumlah bulan dasar.
+  ({int avg, int months}) tradeProfitAverage([DateTime? now]) {
+    now ??= DateTime.now();
+    if (items.isEmpty) return (avg: 0, months: 0);
+    final first = items.map((i) => i.buyDate).reduce((a, b) => a.isBefore(b) ? a : b);
+    final firstM = DateTime(first.year, first.month);
+    var sum = 0, n = 0;
+    for (var k = 1; k <= 3; k++) {
+      final m = DateTime(now.year, now.month - k);
+      if (m.isBefore(firstM)) break;
+      sum += flowSummary(Period(m, DateTime(m.year, m.month + 1))).profit;
+      n++;
+    }
+    return (avg: n == 0 ? 0 : (sum / n).round(), months: n);
+  }
+
+  /// Laba jual-beli per bulan yang dipakai proyeksi.
+  int get projectedTradeProfit => switch (projection.tradeMode) {
+        'manual' => projection.tradeManual,
+        'off' => 0,
+        _ => tradeProfitAverage().avg,
+      };
 
   // ---------- query ----------
   List<Txn> txnsIn(Period p, {String? walletId}) => txns

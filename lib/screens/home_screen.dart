@@ -7,6 +7,7 @@ import '../store.dart';
 import '../widgets.dart';
 import 'asset_screens.dart';
 import 'debt_screens.dart';
+import 'projection_screen.dart';
 import 'tools_screens.dart';
 import 'report_screen.dart';
 import 'settings_screen.dart';
@@ -36,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
             TransactionsTab(),
             ReportScreen(),
             WalletsScreen(),
+            ProjectionScreen(),
             SettingsScreen(),
           ],
         ),
@@ -63,6 +65,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icon(Icons.account_balance_wallet_outlined),
                 selectedIcon: Icon(Icons.account_balance_wallet_rounded),
                 label: 'Dompet'),
+            NavigationDestination(
+                icon: Icon(Icons.timeline_outlined),
+                selectedIcon: Icon(Icons.timeline_rounded),
+                label: 'Proyeksi'),
             NavigationDestination(
                 icon: Icon(Icons.tune_outlined),
                 selectedIcon: Icon(Icons.tune_rounded),

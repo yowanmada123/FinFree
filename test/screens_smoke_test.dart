@@ -10,6 +10,7 @@ import 'package:goes_to_financial_freedom/screens/tools_screens.dart';
 import 'package:goes_to_financial_freedom/screens/tx_form_screen.dart';
 import 'package:goes_to_financial_freedom/screens/wallets_screen.dart';
 import 'package:goes_to_financial_freedom/screens/report_screen.dart';
+import 'package:goes_to_financial_freedom/screens/projection_screen.dart';
 import 'package:goes_to_financial_freedom/screens/settings_screen.dart';
 import 'package:goes_to_financial_freedom/screens/trend_screen.dart';
 import 'package:goes_to_financial_freedom/store.dart';
@@ -462,6 +463,139 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Bulan ini'));
     await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Proyeksi: tambah rencana, tabel, rincian bulan, asumsi', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    await t.pumpWidget(_wrap(const ProjectionScreen()));
+    await t.pumpAndSettle();
+    expect(find.text('Kekayaan bersih akhir'), findsOneWidget);
+
+    await t.tap(find.text('Rencana'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('plan-name')), 'Menikah');
+    await t.enterText(find.byKey(const ValueKey('plan-amount')), '50000000');
+    await t.tap(find.byKey(const ValueKey('plan-save')));
+    await t.pumpAndSettle();
+    expect(AppStore.I.plans.single.name, 'Menikah');
+
+    final list = find.byType(Scrollable).first;
+    final tile = find.byKey(ValueKey('plan-${AppStore.I.plans.single.id}'));
+    await t.scrollUntilVisible(tile, 300, scrollable: list);
+    expect(tile, findsOneWidget);
+
+    await t.scrollUntilVisible(find.text('Tabel'), -300, scrollable: list);
+    await t.tap(find.text('Tabel'));
+    await t.pumpAndSettle();
+    expect(find.text('Kekayaan bersih'), findsWidgets);
+    await t.tap(find.text('Ringkas'));
+    await t.pumpAndSettle();
+    final cur = find.byKey(ValueKey('month-${DateTime.now().year}-${DateTime.now().month}'));
+    await t.ensureVisible(cur);
+    await t.pumpAndSettle();
+    await t.tap(cur);
+    await t.pumpAndSettle();
+    expect(find.text('Kas awal'), findsOneWidget);
+    Navigator.of(t.element(find.text('Kas awal'))).pop();
+    await t.pumpAndSettle();
+
+    await t.tap(find.byTooltip('Asumsi proyeksi'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('safe-cash')), '15000000');
+    await t.tap(find.text('Simpan'));
+    await t.pumpAndSettle();
+    expect(AppStore.I.projection.safeCash, 15000000);
+    await t.scrollUntilVisible(find.text('Batas kas aman'), -300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Batas kas aman'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Proyeksi ada di menu bawah', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    await t.pumpWidget(_wrap(const HomeScreen()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Proyeksi'));
+    await t.pumpAndSettle();
+    expect(find.text('Sumber data'), findsNothing); // di bawah, belum terlihat
+    expect(find.text('Kas akhir', findRichText: false), findsNothing);
+    expect(find.textContaining('Kas akhir'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Proyeksi: utang macet → atur cicilan bulanan → sisa turun', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    final s = AppStore.I;
+    await s.upsertDebt(Debt(id: 'u1', kind: 'payable', person: 'Bank',
+        amount: 28000000, date: DateTime.now()));
+    await t.pumpWidget(_wrap(const ProjectionScreen()));
+    await t.pumpAndSettle();
+    final list = find.byType(Scrollable).first;
+    final tile = find.byKey(const ValueKey('debt-u1'));
+    await t.scrollUntilVisible(tile, 300, scrollable: list);
+    expect(find.textContaining('Tidak berkurang'), findsOneWidget);
+
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('debt-monthly')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('plan-amount')), '4000000');
+    await t.pumpAndSettle();
+    expect(find.textContaining('±7 kali'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('plan-save')));
+    await t.pumpAndSettle();
+
+    final p = s.plans.single;
+    expect(p.debtId, 'u1');
+    expect(p.every, 1);
+    await t.scrollUntilVisible(tile, 300, scrollable: list);
+    expect(find.textContaining('Tidak berkurang'), findsNothing);
+    expect(find.textContaining('Lunas'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Proyeksi 2 tahun: filter tahun & label keterangan', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    final s = AppStore.I;
+    final now = DateTime.now();
+    await s.upsertPlan(PlanItem(id: 'n', name: 'Menikah', kind: PlanKind.expense,
+        amount: 50000000, start: DateTime(now.year + 1, 5)));
+    await s.upsertPlan(PlanItem(id: 'g', name: 'Gaji', kind: PlanKind.income,
+        amount: 8000000, start: DateTime(now.year, now.month + 1), every: 1));
+    await t.pumpWidget(MaterialApp(
+      theme: FinFreeApp.theme(Brightness.light),
+      home: Builder(
+          builder: (c) => MediaQuery(
+              data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.15)),
+              child: const ProjectionScreen())),
+    ));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('s/d Des ${now.year + 2}'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('s/d Des ${now.year + 2}'));
+    await t.pumpAndSettle();
+    expect(s.projection.horizon, -2);
+
+    final list = find.byType(Scrollable).first;
+    final chip = find.byKey(ValueKey('year-${now.year + 1}'));
+    await t.scrollUntilVisible(chip, 300, scrollable: list);
+    await t.tap(chip);
+    await t.pumpAndSettle();
+    expect(find.byKey(ValueKey('year-${now.year + 2}')), findsOneWidget);
+    final pill = find.textContaining('Menikah −');
+    await t.scrollUntilVisible(pill, 200, scrollable: list);
+    expect(pill, findsOneWidget);
+    expect(find.textContaining('Rutin'), findsWidgets);
+
+    await t.scrollUntilVisible(find.text('Tabel'), -300, scrollable: list);
+    await t.tap(find.text('Tabel'));
+    await t.pumpAndSettle();
+    expect(find.text('Menikah'), findsWidgets);
     expect(t.takeException(), isNull);
   });
 }

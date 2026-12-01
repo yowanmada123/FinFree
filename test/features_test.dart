@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goes_to_financial_freedom/format.dart';
 import 'package:goes_to_financial_freedom/models.dart';
+import 'package:goes_to_financial_freedom/projection.dart';
 import 'package:goes_to_financial_freedom/storage.dart';
 import 'package:goes_to_financial_freedom/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -353,6 +356,220 @@ void main() {
     await s.load();
     expect(s.autoBackup, isFalse);
     expect(s.lastAutoBackupAt, d0.add(const Duration(days: 8)));
+  });
+
+  test('proyeksi: gaji, cicilan, UKT, nikah, jual aset', () async {
+    final s = await _fresh();
+    final cash = s.cashWallets.first;
+    cash.initialBalance = 50000000;
+    await s.upsertWallet(cash);
+    await s.upsertDebt(Debt(id: 'utang', kind: 'payable', person: 'Bank',
+        amount: 28000000, date: DateTime(2026, 11, 1)));
+    s.projection.tradeMode = 'off';
+    s.projection.horizon = 0;
+    PlanItem pl(String n, PlanKind k, int amt, DateTime st, int every,
+            {String? debtId}) =>
+        PlanItem(id: newId(), name: n, kind: k, amount: amt, start: st,
+            every: every, debtId: debtId);
+    await s.upsertPlan(pl('Gaji', PlanKind.income, 8200000, DateTime(2027, 1), 1));
+    await s.upsertPlan(pl('Hidup', PlanKind.expense, 2000000, DateTime(2026, 12), 1));
+    await s.upsertPlan(pl('Cicilan', PlanKind.debt, 4000000, DateTime(2027, 1), 1,
+        debtId: 'utang'));
+    await s.upsertPlan(pl('Menikah', PlanKind.expense, 50000000, DateTime(2027, 5), 0));
+    await s.upsertPlan(pl('UKT adik', PlanKind.expense, 7500000, DateTime(2027, 2), 6));
+
+    final pr = buildProjection(s, now: DateTime(2026, 12, 15));
+    expect(pr.months.length, 13); // Des 2026 – Des 2027
+    expect(pr.months.first.kas, 48000000);
+    expect(pr.months[1].utang, 24000000);
+    expect(pr.months[2].kas, 44900000); // UKT Feb
+    expect(pr.months[2].notes, contains('UKT adik'));
+    final mei = pr.months[5];
+    expect(mei.kas, 1500000);
+    expect(mei.heavy, isTrue);
+    expect(pr.lowest.month, DateTime(2027, 5));
+    expect(pr.months[7].utang, 0); // lunas Juli
+    expect(pr.months[7].notes.join(), contains('lunas'));
+    expect(pr.months[8].flow, -1300000); // UKT Agu, cicilan sudah selesai
+    expect(pr.last.kas, 29400000);
+    expect(pr.last.net, 29400000);
+    expect(pr.netNow, 22000000);
+
+    // jual barang stok: kas naik harga jual, aset turun sebesar modal
+    final aw = Wallet(id: 'aw', name: 'Stok', icon: 'box', color: 0xFF5E35B1,
+        kind: 'asset');
+    await s.upsertWallet(aw);
+    await s.upsertItem(Item(id: 'hp', walletId: 'aw', name: 'iPhone 13',
+        buyPrice: 9000000, buyDate: DateTime(2026, 12, 1)));
+    await s.upsertPlan(PlanItem(id: 'jual', name: 'Jual iPhone',
+        kind: PlanKind.sell, amount: 10500000, start: DateTime(2027, 1),
+        itemId: 'hp'));
+    final pr2 = buildProjection(s, now: DateTime(2026, 12, 15));
+    expect(pr2.months[0].aset, 9000000);
+    expect(pr2.months[1].aset, 0);
+    expect(pr2.months[1].kas - pr.months[1].kas, 10500000);
+
+    // laba jual-beli manual, separuh diputar ke stok
+    s.projection
+      ..tradeMode = 'manual'
+      ..tradeManual = 2000000
+      ..reinvestPct = 50;
+    final pr3 = buildProjection(s, now: DateTime(2026, 12, 15));
+    expect(pr3.months[2].aset - pr2.months[2].aset, 3000000); // 3 bln × 1 jt
+  });
+
+  test('cadangan membawa rencana proyeksi; cadangan lama tetap bisa dimuat',
+      () async {
+    final s = await _fresh();
+    final cash = s.cashWallets.first;
+    await s.upsertTxn(Txn(id: 't1', type: TxType.income, amount: 500000,
+        walletId: cash.id, date: DateTime(2026, 5, 1)));
+    await s.upsertPlan(PlanItem(id: 'p1', name: 'Menikah',
+        kind: PlanKind.expense, amount: 50000000, start: DateTime(2027, 5)));
+    s.projection.safeCash = 15000000;
+    await s.setProjection(s.projection);
+    final raw = await s.exportBackup();
+
+    await s.resetAll();
+    expect(s.plans, isEmpty);
+    await s.importBackup(raw);
+    expect(s.plan('p1')?.name, 'Menikah');
+    expect(s.projection.safeCash, 15000000);
+    await s.load();
+    expect(s.plan('p1')?.start, DateTime(2027, 5));
+
+    // file cadangan versi sebelum ada fitur proyeksi
+    final old = jsonDecode(raw) as Map<String, dynamic>;
+    old.remove('plans');
+    (old['settings'] as Map).remove('projection');
+    await s.importBackup(jsonEncode(old));
+    expect(s.txns.single.id, 't1');
+    expect(s.plans, isEmpty);
+    expect(s.projection.safeCash, 0);
+    expect(buildProjection(s).months, isNotEmpty);
+  });
+
+  test('proyeksi utang: macet terdeteksi, cicilan tanpa catatan ikut turun', () async {
+    final s = await _fresh();
+    s.projection.tradeMode = 'off';
+    await s.upsertDebt(Debt(id: 'u', kind: 'payable', person: 'Bank',
+        amount: 28000000, date: DateTime(2026, 11, 1)));
+    final now = DateTime(2026, 12, 15);
+
+    // tanpa rencana apa pun → sisa utang tetap & ditandai macet
+    var pr = buildProjection(s, now: now);
+    expect(pr.last.utang, 28000000);
+    expect(pr.debts.single.stuck, isTrue);
+
+    // cicilan biasa TANPA tautan & tanpa sisa → hanya pengeluaran
+    final c = PlanItem(id: 'c', name: 'Cicilan motor', kind: PlanKind.debt,
+        amount: 1000000, start: DateTime(2027, 1), every: 1);
+    await s.upsertPlan(c);
+    pr = buildProjection(s, now: now);
+    expect(pr.last.utang, 28000000);
+    expect(pr.debts.length, 1);
+
+    // diberi sisa utang sendiri 3 jt → utang ikut turun lalu berhenti
+    c.principal = 3000000;
+    await s.upsertPlan(c);
+    pr = buildProjection(s, now: now);
+    expect(pr.months[0].utang, 31000000);
+    expect(pr.months[3].utang, 28000000); // Mar 2027 lunas
+    final own = pr.debts.firstWhere((t) => t.key == 'plan:c');
+    expect(own.paidOff, DateTime(2027, 3));
+    expect(pr.months[4].lines.where((l) => l.planId == 'c'), isEmpty);
+
+    // cicilan bulanan tertaut + pelunasan sebagian sekali
+    await s.upsertPlan(PlanItem(id: 'b', name: 'Cicilan Bank', kind: PlanKind.debt,
+        amount: 4000000, start: DateTime(2027, 1), every: 1, debtId: 'u'));
+    await s.upsertPlan(PlanItem(id: 'x', name: 'Pelunasan', kind: PlanKind.debt,
+        amount: 10000000, start: DateTime(2027, 2), debtId: 'u'));
+    pr = buildProjection(s, now: now);
+    final bank = pr.debts.firstWhere((t) => t.key == 'u');
+    expect(bank.stuck, isFalse);
+    expect(pr.months[1].debtLeft['u'], 24000000);
+    expect(pr.months[2].debtLeft['u'], 10000000); // −4 jt −10 jt
+    expect(bank.paidOff, DateTime(2027, 5)); // 10 → 6 → 2 → 0 (bayar 2 jt)
+    expect(pr.months[5].lines.firstWhere((l) => l.planId == 'b').kas, -2000000);
+    expect(pr.last.utang, 0);
+  });
+
+  test('proyeksi 2 tahun: s/d Des +2 tahun, keterangan per bulan', () async {
+    final s = await _fresh();
+    s.projection
+      ..tradeMode = 'off'
+      ..horizon = -2;
+    await s.upsertPlan(PlanItem(id: 'g', name: 'Gaji', kind: PlanKind.income,
+        amount: 8000000, start: DateTime(2027, 1), every: 1));
+    await s.upsertPlan(PlanItem(id: 'n', name: 'Menikah', kind: PlanKind.expense,
+        amount: 50000000, start: DateTime(2027, 5)));
+    await s.upsertPlan(PlanItem(id: 'p', name: 'Pajak mobil', kind: PlanKind.expense,
+        amount: 3000000, start: DateTime(2027, 7), every: 12));
+    final pr = buildProjection(s, now: DateTime(2026, 12, 15));
+    expect(pr.months.length, 25); // Des 2026 – Des 2028
+    expect(pr.last.month, DateTime(2028, 12));
+    final mei = pr.months[5];
+    expect(mei.events.single.label, 'Menikah');
+    expect(mei.routine.masuk, 8000000);
+    expect(mei.caption, 'Menikah');
+    // pajak tahunan muncul lagi di Juli 2028
+    expect(pr.months[19].month, DateTime(2028, 7));
+    expect(pr.months[19].caption, 'Pajak mobil');
+    expect(pr.months[1].events, isEmpty);
+
+    s.projection.horizon = 0;
+    expect(buildProjection(s, now: DateTime(2026, 12, 15)).months.length, 13);
+  });
+
+  test('riwayat 1 tahun ke belakang dari catatan nyata', () async {
+    final s = await _fresh();
+    s.projection.tradeMode = 'off';
+    final cash = s.cashWallets.first;
+    cash.initialBalance = 1000000;
+    await s.upsertWallet(cash);
+    final salary = s.categoriesOf(TxType.income).first;
+    final food = s.categoriesOf(TxType.expense).first;
+    await s.upsertTxn(Txn(id: newId(), type: TxType.income, amount: 5000000,
+        walletId: cash.id, categoryId: salary.id, date: DateTime(2026, 3, 10)));
+    await s.upsertTxn(Txn(id: newId(), type: TxType.expense, amount: 2000000,
+        walletId: cash.id, categoryId: food.id, date: DateTime(2026, 4, 5)));
+    final aw = Wallet(id: 'aw', name: 'Stok', icon: 'box', color: 0xFF5E35B1,
+        kind: 'asset');
+    await s.upsertWallet(aw);
+    await s.upsertItem(Item(id: 'hp', walletId: 'aw', name: 'iPhone',
+        buyPrice: 9000000, buyDate: DateTime(2026, 3, 1), buyWalletId: cash.id,
+        sold: true, sellPrice: 10000000, sellDate: DateTime(2026, 5, 2),
+        sellWalletId: cash.id));
+    final d = Debt(id: 'u', kind: 'payable', person: 'Andi', amount: 6000000,
+        date: DateTime(2026, 3, 15), walletId: cash.id);
+    d.payments.add(DebtPayment(id: newId(), amount: 2000000,
+        date: DateTime(2026, 4, 20), walletId: cash.id));
+    await s.upsertDebt(d);
+
+    final pr = buildProjection(s, now: DateTime(2026, 6, 15));
+    final h = pr.history;
+    expect(h.map((m) => m.month).toList(),
+        [DateTime(2026, 3), DateTime(2026, 4), DateTime(2026, 5)]);
+    expect(h.every((m) => m.actual), isTrue);
+    expect(h[0].kas, 3000000); // 1 + 5 − 9 (beli) + 6 (pinjam)
+    expect(h[0].aset, 9000000);
+    expect(h[0].utang, 6000000);
+    expect(h[1].kas, -1000000); // −2 makan −2 bayar utang
+    expect(h[1].utang, 4000000);
+    expect(h[2].kas, 9000000); // +10 hasil jual
+    expect(h[2].aset, 0);
+    expect(h[2].events.first.label, 'Jual-beli aset');
+    // proyeksi tersambung dengan riwayat
+    expect(pr.months.first.kasStart, h.last.kas);
+    expect(pr.all.length, h.length + pr.months.length);
+    expect(pr.last.month, DateTime(2028, 12)); // bawaan: 2 tahun ke depan
+
+    // data lebih tua dari Januari tahun lalu tidak ditampilkan
+    await s.upsertTxn(Txn(id: newId(), type: TxType.income, amount: 1,
+        walletId: cash.id, categoryId: salary.id, date: DateTime(2023, 1, 1)));
+    final pr2 = buildProjection(s, now: DateTime(2026, 6, 15));
+    expect(pr2.history.first.month, DateTime(2025, 1));
+    expect(pr2.history.length, 17); // Jan 2025 – Mei 2026
   });
 
   test('periode helper tetap benar', () {

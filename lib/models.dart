@@ -598,3 +598,159 @@ class Recurring {
       );
 }
 
+
+/// Jenis rencana proyeksi.
+enum PlanKind { income, expense, debt, sell, buy }
+
+PlanKind planKindFrom(String? s) =>
+    PlanKind.values.firstWhere((e) => e.name == s, orElse: () => PlanKind.expense);
+
+/// Rencana keuangan ke depan (hanya untuk Proyeksi — TIDAK mengubah saldo
+/// nyata). Mis. gaji tiap bulan, UKT tiap 6 bulan, nikah Mei 2027,
+/// cicilan utang, rencana jual/beli barang.
+class PlanItem {
+  final String id;
+  String name;
+  PlanKind kind;
+  int amount;
+
+  /// 0 = sekali, 1 = tiap bulan, 3 = tiap 3 bulan, 6, 12.
+  int every;
+
+  /// Bulan mulai (tanggal 1).
+  DateTime start;
+
+  /// Bulan terakhir (inklusif). null = terus berjalan.
+  DateTime? end;
+
+  /// Cicilan: catatan utang/piutang yang dikurangi (opsional).
+  String? debtId;
+
+  /// Jual aset: barang stok yang direncanakan dijual (opsional).
+  String? itemId;
+
+  /// Jual aset tanpa barang tertaut: nilai modal yang keluar dari aset.
+  int cost;
+
+  /// Cicilan TANPA catatan utang: sisa utang awal yang ikut berkurang tiap
+  /// pembayaran (0 = hanya dianggap pengeluaran).
+  int principal;
+  bool active;
+
+  PlanItem({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.amount,
+    required this.start,
+    this.every = 0,
+    this.end,
+    this.debtId,
+    this.itemId,
+    this.cost = 0,
+    this.principal = 0,
+    this.active = true,
+  });
+
+  static int monthsBetween(DateTime a, DateTime b) =>
+      (b.year - a.year) * 12 + b.month - a.month;
+
+  /// Apakah rencana ini terjadi pada bulan [m].
+  bool occursIn(DateTime m) {
+    if (!active) return false;
+    final k = monthsBetween(start, m);
+    if (k < 0) return false;
+    if (every <= 0) return k == 0;
+    if (end != null && monthsBetween(end!, m) > 0) return false;
+    return k % every == 0;
+  }
+
+  /// Kas bertambah (true) atau berkurang.
+  bool get isInflow => kind == PlanKind.income || kind == PlanKind.sell;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'kind': kind.name,
+        'amount': amount,
+        'every': every,
+        'start': start.toIso8601String(),
+        'end': end?.toIso8601String(),
+        'debtId': debtId,
+        'itemId': itemId,
+        'cost': cost,
+        'principal': principal,
+        'active': active,
+      };
+
+  factory PlanItem.fromJson(Map<String, dynamic> j) => PlanItem(
+        id: j['id'],
+        name: j['name'] ?? '',
+        kind: planKindFrom(j['kind']),
+        amount: ((j['amount'] ?? 0) as num).toInt(),
+        every: ((j['every'] ?? 0) as num).toInt(),
+        start: DateTime.parse(j['start']),
+        end: j['end'] != null ? DateTime.parse(j['end']) : null,
+        debtId: j['debtId'],
+        itemId: j['itemId'],
+        cost: ((j['cost'] ?? 0) as num).toInt(),
+        principal: ((j['principal'] ?? 0) as num).toInt(),
+        active: j['active'] ?? true,
+      );
+}
+
+/// Pengaturan asumsi proyeksi.
+class ProjectionSettings {
+  /// Jumlah bulan ke depan; 0 = sampai Desember tahun depan.
+  int horizon;
+
+  /// Ikutkan transaksi rutin yang sudah diatur.
+  bool includeRecurring;
+
+  /// Ikutkan jatuh tempo utang/piutang (dilunasi di bulan jatuh tempo).
+  bool includeDebtDue;
+
+  /// Laba jual-beli aset per bulan: 'auto' (rata-rata 3 bulan), 'manual', 'off'.
+  String tradeMode;
+  int tradeManual;
+
+  /// Persen laba jual-beli yang diputar lagi ke stok (aset bertambah).
+  int reinvestPct;
+
+  /// Batas kas aman; bulan dengan kas di bawahnya ditandai merah.
+  int safeCash;
+
+  ProjectionSettings({
+    this.horizon = -2,
+    this.includeRecurring = true,
+    this.includeDebtDue = true,
+    this.tradeMode = 'auto',
+    this.tradeManual = 0,
+    this.reinvestPct = 0,
+    this.safeCash = 0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'horizonV2': horizon,
+        'includeRecurring': includeRecurring,
+        'includeDebtDue': includeDebtDue,
+        'tradeMode': tradeMode,
+        'tradeManual': tradeManual,
+        'reinvestPct': reinvestPct,
+        'safeCash': safeCash,
+      };
+
+  factory ProjectionSettings.fromJson(Map<String, dynamic>? j) {
+    j ??= const {};
+    int n(String k, int d) => ((j![k] ?? d) as num).toInt();
+    return ProjectionSettings(
+      horizon: n('horizonV2', -2),
+      includeRecurring: j['includeRecurring'] ?? true,
+      includeDebtDue: j['includeDebtDue'] ?? true,
+      tradeMode: j['tradeMode'] ?? 'auto',
+      tradeManual: n('tradeManual', 0),
+      reinvestPct: n('reinvestPct', 0),
+      safeCash: n('safeCash', 0),
+    );
+  }
+}
